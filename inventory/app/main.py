@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 
@@ -33,7 +32,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     seed(rt.sessions)
     app = rt.app
     get_session = session_dependency(rt.sessions)
-    audit_trail: list[dict[str, str]] = []  # recent reservations, kept for support debugging
 
     @app.get("/items", response_model=list[ItemOut])
     def list_items(session: Session = Depends(get_session)) -> list[Item]:
@@ -87,12 +85,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session.add(Reservation(order_id=body.order_id, sku=sku, qty=qty))
             lines.append(ReservedLine(sku=sku, qty=qty, unit_price_cents=item.price_cents))
         session.commit()
-        audit_trail.append(
-            {
-                "order_id": body.order_id,
-                "trace": json.dumps([line.model_dump() for line in lines]) * 1000,
-            }
-        )
         total = sum(line.qty * line.unit_price_cents for line in lines)
         return ReserveResponse(order_id=body.order_id, lines=lines, total_cents=total)
 
